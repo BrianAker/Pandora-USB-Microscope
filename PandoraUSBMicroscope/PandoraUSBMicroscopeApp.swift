@@ -25,6 +25,7 @@ struct PandoraUSBMicroscopeApp: App {
 
         Settings {
             SettingsView()
+                .environmentObject(captureController)
         }
     }
 }

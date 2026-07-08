@@ -31,7 +31,11 @@ final class CaptureController: NSObject, ObservableObject {
     @Published private(set) var audioLevel: Double = 0
     @Published private(set) var audioLevelDecibels: Double?
 
-    @Published var snapshotFormat: SnapshotFormat = .png
+    @Published var snapshotFormat: SnapshotFormat {
+        didSet {
+            defaults.set(snapshotFormat.rawValue, forKey: AppPreferenceKey.defaultSnapshotFormat)
+        }
+    }
     @Published var zoomMode: ZoomMode = .fit
     @Published var zoomScale = 1.0
     @Published var adjustments = ImageAdjustmentSettings.defaults {
@@ -64,6 +68,7 @@ final class CaptureController: NSObject, ObservableObject {
     private var recordingTimer: Timer?
 
     override init() {
+        snapshotFormat = Self.loadSnapshotFormatPreference()
         super.init()
         captures = sessionStore.loadCurrentSessionCaptures()
         selectedCaptureID = captures.first?.id
@@ -73,6 +78,15 @@ final class CaptureController: NSObject, ObservableObject {
         refreshDevices()
         refreshAudioDevices()
         requestCameraAccessIfNeeded()
+    }
+
+    private static func loadSnapshotFormatPreference(defaults: UserDefaults = .standard) -> SnapshotFormat {
+        guard let rawValue = defaults.string(forKey: AppPreferenceKey.defaultSnapshotFormat),
+              let format = SnapshotFormat(rawValue: rawValue) else {
+            return .png
+        }
+
+        return format
     }
 
     deinit {

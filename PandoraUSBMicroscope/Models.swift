@@ -1,6 +1,10 @@
 import CoreGraphics
 import Foundation
 
+enum AppPreferenceKey {
+    static let defaultSnapshotFormat = "DefaultSnapshotFormat"
+}
+
 struct CameraDevice: Identifiable, Hashable {
     let id: String
     let name: String

@@ -8,7 +8,7 @@ The app is built as an Xcode project using Swift, SwiftUI, AppKit, and AVFoundat
 
 - Live preview from USB microscopes, built-in cameras, Continuity Camera, and other AVFoundation video devices.
 - Camera picker and resolution picker with persisted selections.
-- Snapshot capture as PNG, JPEG, or TIFF.
+- Snapshot capture as PNG, JPEG, or TIFF, with the default image type set in Settings.
 - Video recording to MOV with the same color adjustments and annotations visible in the preview.
 - Optional microphone recording for narrated microscope videos.
 - Audio source picker and live input level meter.
@@ -31,6 +31,10 @@ Captures are stored by date under:
 In a sandboxed build, macOS may map that path into the app container while still presenting the user-facing Pictures location through the standard system APIs.
 
 Snapshots include a JSON sidecar with device, resolution, format, and timestamp metadata. Video recordings are saved as MOV files.
+
+## Settings
+
+Use `Pandora USB Microscope > Settings` to choose the default snapshot image type used for new captures.
 
 ## Privacy
 

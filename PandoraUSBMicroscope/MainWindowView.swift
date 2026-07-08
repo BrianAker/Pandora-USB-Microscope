@@ -46,13 +46,6 @@ private struct SidebarControlsView: View {
             }
 
             Section("Capture") {
-                Picker("Format", selection: $controller.snapshotFormat) {
-                    ForEach(SnapshotFormat.allCases) { format in
-                        Text(format.label).tag(format)
-                    }
-                }
-                .pickerStyle(.segmented)
-
                 Button {
                     controller.captureSnapshot()
                 } label: {
@@ -385,10 +378,26 @@ private struct CaptureThumbnailView: View {
 }
 
 struct SettingsView: View {
+    @EnvironmentObject private var controller: CaptureController
+
     var body: some View {
         Form {
-            Text("Default sessions are stored in ~/Pictures/Microscope Sessions/YYYY-MM-DD.")
-            Text("App Store builds should use the app sandbox, camera entitlement, and a Developer Team signing identity.")
+            Section("Snapshots") {
+                Picker("Default Image Type", selection: $controller.snapshotFormat) {
+                    ForEach(SnapshotFormat.allCases) { format in
+                        Text(format.label).tag(format)
+                    }
+                }
+                .pickerStyle(.radioGroup)
+            }
+
+            Section("Storage") {
+                Text("Default sessions are stored in ~/Pictures/Microscope Sessions/YYYY-MM-DD.")
+            }
+
+            Section("Distribution") {
+                Text("App Store builds should use the app sandbox, camera entitlement, and a Developer Team signing identity.")
+            }
         }
         .padding()
         .frame(width: 460)

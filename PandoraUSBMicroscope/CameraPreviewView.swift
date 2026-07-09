@@ -1,43 +1,48 @@
-import AVFoundation
+import AppKit
 import SwiftUI
 
 struct CameraPreviewView: NSViewRepresentable {
-    let session: AVCaptureSession
-    let videoGravity: AVLayerVideoGravity
+    let image: CGImage?
 
     func makeNSView(context: Context) -> PreviewLayerView {
         let view = PreviewLayerView()
-        view.previewLayer.session = session
-        view.previewLayer.videoGravity = videoGravity
+        view.setImage(image)
         return view
     }
 
     func updateNSView(_ nsView: PreviewLayerView, context: Context) {
-        nsView.previewLayer.session = session
-        nsView.previewLayer.videoGravity = videoGravity
+        nsView.setImage(image)
     }
 }
 
 final class PreviewLayerView: NSView {
-    let previewLayer = AVCaptureVideoPreviewLayer()
+    private let imageLayer = CALayer()
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        wantsLayer = true
-        layer = previewLayer
-        previewLayer.backgroundColor = NSColor.black.cgColor
+        configureLayer()
     }
 
     required init?(coder: NSCoder) {
         super.init(coder: coder)
+        configureLayer()
+    }
+
+    func setImage(_ image: CGImage?) {
+        imageLayer.contents = image
+    }
+
+    private func configureLayer() {
         wantsLayer = true
-        layer = previewLayer
-        previewLayer.backgroundColor = NSColor.black.cgColor
+        imageLayer.backgroundColor = NSColor.black.cgColor
+        imageLayer.contentsGravity = .resizeAspect
+        layer = imageLayer
     }
 
     override func layout() {
         super.layout()
-        previewLayer.frame = bounds
+        imageLayer.frame = bounds
+        imageLayer.contentsScale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
     }
 }
 
@@ -75,11 +80,13 @@ struct PreviewStageView: View {
                 Color.black
 
                 ZStack {
-                    CameraPreviewView(session: controller.session, videoGravity: .resizeAspect)
+                    CameraPreviewView(image: controller.previewImage)
 
                     AnnotationCanvasView(
                         annotations: $controller.annotations,
-                        selectedTool: $controller.selectedAnnotationTool
+                        selectedTool: $controller.selectedAnnotationTool,
+                        polygonCornerCount: $controller.polygonCornerCount,
+                        selectedAnnotationID: $controller.selectedAnnotationID
                     )
                 }
                 .frame(width: fittedSize.width, height: fittedSize.height)

@@ -214,12 +214,34 @@ struct AnnotationPoint: Codable, Hashable {
     }
 }
 
+struct AnnotationColor: Codable, Hashable {
+    var red: Double
+    var green: Double
+    var blue: Double
+    var alpha: Double
+
+    static let yellow = AnnotationColor(red: 1, green: 0.8, blue: 0, alpha: 1)
+}
+
 struct CanvasAnnotation: Codable, Identifiable, Hashable {
+    static let defaultTextFontSize = 18.0
+
     var id = UUID()
     var tool: AnnotationTool
     var points: [AnnotationPoint]
     var text: String?
+    var polygonSides: Int?
+    var textFontSize: Double?
+    var textColor: AnnotationColor?
     var created = Date()
+
+    var effectiveTextFontSize: Double {
+        textFontSize ?? Self.defaultTextFontSize
+    }
+
+    var effectiveTextColor: AnnotationColor {
+        textColor ?? .yellow
+    }
 }
 
 enum SessionCaptureKind: Hashable {

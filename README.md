@@ -12,7 +12,8 @@ The app is built as an Xcode project using Swift, SwiftUI, AppKit, and AVFoundat
 - Video recording to MOV with the same color adjustments and annotations visible in the preview.
 - Optional microphone recording for narrated microscope videos.
 - Audio source picker and live input level meter.
-- Line, arrow, rectangle, ellipse, text, and freehand annotations.
+- Line, arrow, rectangle, ellipse, polygon, text, and freehand annotations.
+- Select drawn annotations to move them, drag handles to reshape them, edit label text inline, change label font size and color, or delete the selected shape.
 - Clear button for removing all current annotations.
 - Hardware auto-exposure and auto-white-balance controls when the selected device exposes them.
 - Image adjustments for brightness, contrast, saturation, hue, gamma, sharpness, and monochrome viewing.

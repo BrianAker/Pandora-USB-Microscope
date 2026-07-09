@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct MainWindowView: View {
@@ -215,7 +216,36 @@ private struct TopToolBarView: View {
                 }
             }
             .pickerStyle(.menu)
-            .frame(maxWidth: 180)
+            .frame(minWidth: 160, idealWidth: 160, maxWidth: 160, alignment: .leading)
+            .layoutPriority(2)
+
+            if controller.selectedAnnotationTool == .polygon || controller.selectedAnnotationIsPolygon {
+                Stepper("Corners: \(controller.polygonCornerCount)", value: $controller.polygonCornerCount, in: 3...12)
+                    .frame(width: 150)
+            }
+
+            if controller.selectedAnnotationIsText {
+                ColorPicker("Text Color", selection: Binding(
+                    get: { controller.selectedAnnotationTextColor.toolbarColor },
+                    set: { controller.setSelectedAnnotationTextColor(AnnotationColor(toolbarColor: $0)) }
+                ))
+                .labelsHidden()
+                .help("Text Color")
+
+                Stepper(
+                    "Font: \(Int(controller.selectedAnnotationTextFontSize.rounded())) pt",
+                    value: Binding(
+                        get: { controller.selectedAnnotationTextFontSize },
+                        set: { controller.setSelectedAnnotationTextFontSize($0) }
+                    ),
+                    in: 10...72,
+                    step: 1
+                )
+                .frame(width: 130)
+                .layoutPriority(2)
+            }
+
+            Spacer(minLength: 0)
 
             Button {
                 controller.clearAnnotations()
@@ -223,6 +253,13 @@ private struct TopToolBarView: View {
                 Label("Clear", systemImage: "trash")
             }
             .disabled(controller.annotations.isEmpty)
+
+            Button(role: .destructive) {
+                controller.deleteSelectedAnnotation()
+            } label: {
+                Label("Delete Shape", systemImage: "trash.circle")
+            }
+            .disabled(controller.selectedAnnotationID == nil)
 
             Picker("Zoom", selection: $controller.zoomMode) {
                 ForEach(ZoomMode.allCases) { mode in
@@ -236,7 +273,8 @@ private struct TopToolBarView: View {
                 Text("Zoom")
             }
             .disabled(controller.zoomMode != .custom)
-            .frame(width: 180)
+            .frame(minWidth: 72, idealWidth: 180, maxWidth: 180)
+            .layoutPriority(-1)
 
             Button {
                 NSApplication.shared.keyWindow?.toggleFullScreen(nil)
@@ -401,5 +439,21 @@ struct SettingsView: View {
         }
         .padding()
         .frame(width: 460)
+    }
+}
+
+private extension AnnotationColor {
+    var toolbarColor: Color {
+        Color(red: red, green: green, blue: blue, opacity: alpha)
+    }
+
+    init(toolbarColor color: Color) {
+        let resolved = NSColor(color).usingColorSpace(.deviceRGB) ?? .systemYellow
+        self.init(
+            red: Double(resolved.redComponent),
+            green: Double(resolved.greenComponent),
+            blue: Double(resolved.blueComponent),
+            alpha: Double(resolved.alphaComponent)
+        )
     }
 }

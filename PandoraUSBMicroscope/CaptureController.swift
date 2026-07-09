@@ -30,6 +30,7 @@ final class CaptureController: NSObject, ObservableObject {
     @Published private(set) var audioCaptureActive = false
     @Published private(set) var audioLevel: Double = 0
     @Published private(set) var audioLevelDecibels: Double?
+    @Published private(set) var previewImage: CGImage?
 
     @Published var snapshotFormat: SnapshotFormat {
         didSet {
@@ -42,11 +43,35 @@ final class CaptureController: NSObject, ObservableObject {
         didSet { updateRenderState() }
     }
     @Published var selectedAnnotationTool: AnnotationTool = .line
+    @Published var polygonCornerCount = 5
+    @Published var selectedAnnotationID: CanvasAnnotation.ID? {
+        didSet { syncPolygonCornerCountWithSelection() }
+    }
     @Published var annotations: [CanvasAnnotation] = [] {
         didSet { updateRenderState() }
     }
     @Published var captures: [SessionCapture] = []
     @Published var selectedCaptureID: SessionCapture.ID?
+
+    var selectedAnnotationIsPolygon: Bool {
+        selectedAnnotation?.tool == .polygon
+    }
+
+    var selectedAnnotationIsText: Bool {
+        selectedAnnotation?.tool == .text
+    }
+
+    var selectedAnnotationText: String {
+        selectedAnnotation?.text ?? ""
+    }
+
+    var selectedAnnotationTextFontSize: Double {
+        selectedAnnotation?.effectiveTextFontSize ?? CanvasAnnotation.defaultTextFontSize
+    }
+
+    var selectedAnnotationTextColor: AnnotationColor {
+        selectedAnnotation?.effectiveTextColor ?? .yellow
+    }
 
     private let sessionQueue = DispatchQueue(label: "PandoraUSBMicroscope.capture-session")
     private let videoOutputQueue = DispatchQueue(label: "PandoraUSBMicroscope.video-output")
@@ -57,11 +82,13 @@ final class CaptureController: NSObject, ObservableObject {
     private let defaults = UserDefaults.standard
     private let pixelBufferLock = NSLock()
     private let renderStateLock = NSLock()
+    private let previewFrameInterval: TimeInterval = 1.0 / 30.0
 
     private var currentDevice: AVCaptureDevice?
     private var latestPixelBuffer: CVPixelBuffer?
     private var latestAudioFormatDescription: CMFormatDescription?
     private var lastAudioLevelPublish = Date.distantPast
+    private var lastPreviewFramePublish = Date.distantPast
     private var renderState = RenderState(adjustments: .defaults, annotations: [])
     private var processedRecording: ProcessedRecording?
     private var recordingStartDate: Date?
@@ -114,6 +141,7 @@ final class CaptureController: NSObject, ObservableObject {
                 self.hardwareAutoExposure = false
                 self.hardwareAutoWhiteBalance = false
                 self.audioCaptureActive = false
+                self.previewImage = nil
                 self.statusMessage = "No video input devices found."
             } else if self.authorizationStatus == .authorized {
                 self.configureSession(deviceID: resolvedID)
@@ -337,7 +365,71 @@ final class CaptureController: NSObject, ObservableObject {
 
     func clearAnnotations() {
         annotations.removeAll()
+        selectedAnnotationID = nil
         statusMessage = "Cleared annotations."
+    }
+
+    func deleteSelectedAnnotation() {
+        guard let selectedAnnotationID,
+              let index = annotations.firstIndex(where: { $0.id == selectedAnnotationID }) else {
+            return
+        }
+
+        annotations.remove(at: index)
+        self.selectedAnnotationID = nil
+        statusMessage = "Deleted annotation."
+    }
+
+    func setSelectedAnnotationText(_ text: String) {
+        guard let selectedAnnotationID,
+              let index = annotations.firstIndex(where: { $0.id == selectedAnnotationID }),
+              annotations[index].tool == .text else {
+            return
+        }
+
+        annotations[index].text = text
+    }
+
+    func setSelectedAnnotationTextFontSize(_ size: Double) {
+        guard let selectedAnnotationID,
+              let index = annotations.firstIndex(where: { $0.id == selectedAnnotationID }),
+              annotations[index].tool == .text else {
+            return
+        }
+
+        annotations[index].textFontSize = Self.clampedTextFontSize(size)
+    }
+
+    func setSelectedAnnotationTextColor(_ color: AnnotationColor) {
+        guard let selectedAnnotationID,
+              let index = annotations.firstIndex(where: { $0.id == selectedAnnotationID }),
+              annotations[index].tool == .text else {
+            return
+        }
+
+        annotations[index].textColor = color
+    }
+
+    private var selectedAnnotation: CanvasAnnotation? {
+        guard let selectedAnnotationID else { return nil }
+        return annotations.first { $0.id == selectedAnnotationID }
+    }
+
+    private func syncPolygonCornerCountWithSelection() {
+        guard let selectedAnnotation,
+              selectedAnnotation.tool == .polygon else {
+            return
+        }
+
+        polygonCornerCount = Self.clampedPolygonCornerCount(selectedAnnotation.polygonSides ?? selectedAnnotation.points.count)
+    }
+
+    private static func clampedPolygonCornerCount(_ count: Int) -> Int {
+        max(3, min(count, 12))
+    }
+
+    private static func clampedTextFontSize(_ size: Double) -> Double {
+        min(max(size, 10), 72)
     }
 
     func deleteSelectedCapture() {
@@ -450,6 +542,7 @@ final class CaptureController: NSObject, ObservableObject {
                     self.hardwareAutoExposure = false
                     self.hardwareAutoWhiteBalance = false
                     self.audioCaptureActive = false
+                    self.previewImage = nil
                     self.statusMessage = "No video input devices found."
                 }
                 return
@@ -595,6 +688,33 @@ final class CaptureController: NSObject, ObservableObject {
         pixelBufferLock.lock()
         defer { pixelBufferLock.unlock() }
         return latestPixelBuffer
+    }
+
+    private func publishPreviewFrame(from pixelBuffer: CVPixelBuffer) {
+        let now = Date()
+        guard now.timeIntervalSince(lastPreviewFramePublish) >= previewFrameInterval else { return }
+        lastPreviewFramePublish = now
+
+        let state = renderStateSnapshot()
+        guard let previewImage = makePreviewImage(from: pixelBuffer, adjustments: state.adjustments) else { return }
+
+        DispatchQueue.main.async {
+            self.previewImage = previewImage
+        }
+    }
+
+    private func makePreviewImage(from pixelBuffer: CVPixelBuffer, adjustments: ImageAdjustmentSettings) -> CGImage? {
+        var image = CIImage(cvPixelBuffer: pixelBuffer)
+        image = applyAdjustments(adjustments, to: image)
+
+        let largestDimension = max(image.extent.width, image.extent.height)
+        let maxPreviewDimension: CGFloat = 1920
+        if largestDimension > maxPreviewDimension {
+            let scale = maxPreviewDimension / largestDimension
+            image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        }
+
+        return ciContext.createCGImage(image, from: image.extent.integral)
     }
 
     private func startProcessedRecording(deviceName: String, resolution: String?, includeAudio: Bool) {
@@ -1105,10 +1225,19 @@ final class CaptureController: NSObject, ObservableObject {
             if let last = points.last {
                 drawText("angle", at: last, context: context, color: color, fontSize: textSize)
             }
-        case .polygon, .freehand:
+        case .polygon:
+            drawPolygon(points, context: context, color: color, lineWidth: lineWidth)
+        case .freehand:
             drawPolyline(points, context: context, color: color, lineWidth: lineWidth)
         case .text:
-            drawText(annotation.text ?? "Label", at: points[0], context: context, color: color, fontSize: textSize)
+            let annotationTextSize = textSize * CGFloat(annotation.effectiveTextFontSize / CanvasAnnotation.defaultTextFontSize)
+            drawText(
+                annotation.text ?? "Label",
+                at: points[0],
+                context: context,
+                color: annotation.effectiveTextColor.outputColor,
+                fontSize: annotationTextSize
+            )
         case .scaleBar:
             drawLine(points, context: context, color: color, lineWidth: lineWidth, measurement: false, textSize: textSize)
             if let midpoint = midpoint(points) {
@@ -1159,6 +1288,23 @@ final class CaptureController: NSObject, ObservableObject {
         for point in points.dropFirst() {
             context.addLine(to: point)
         }
+        context.strokePath()
+    }
+
+    private func drawPolygon(_ points: [CGPoint], context: CGContext, color: NSColor, lineWidth: CGFloat) {
+        guard points.count >= 3 else {
+            drawPolyline(points, context: context, color: color, lineWidth: lineWidth)
+            return
+        }
+
+        context.setStrokeColor(color.cgColor)
+        context.setLineWidth(lineWidth)
+        context.beginPath()
+        context.move(to: points[0])
+        for point in points.dropFirst() {
+            context.addLine(to: point)
+        }
+        context.closePath()
         context.strokePath()
     }
 
@@ -1513,7 +1659,19 @@ extension CaptureController: AVCaptureVideoDataOutputSampleBufferDelegate, AVCap
         pixelBufferLock.lock()
         latestPixelBuffer = pixelBuffer
         pixelBufferLock.unlock()
+        publishPreviewFrame(from: pixelBuffer)
         appendProcessedRecordingFrame(pixelBuffer, presentationTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+    }
+}
+
+private extension AnnotationColor {
+    var outputColor: NSColor {
+        NSColor(
+            calibratedRed: CGFloat(red),
+            green: CGFloat(green),
+            blue: CGFloat(blue),
+            alpha: CGFloat(alpha)
+        )
     }
 }
 

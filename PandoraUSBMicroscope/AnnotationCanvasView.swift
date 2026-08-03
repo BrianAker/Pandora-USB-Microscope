@@ -15,7 +15,7 @@ struct AnnotationCanvasView: View {
                 Canvas { context, size in
                     var drawingContext = context
 
-                    for annotation in annotations where !isInlineEditing(annotation) {
+                    for annotation in annotations where !isInlineOnlyAnnotationEditing(annotation) {
                         draw(annotation, in: size, context: &drawingContext, isDraft: false)
                     }
 
@@ -45,14 +45,18 @@ struct AnnotationCanvasView: View {
     }
 
     private func isInlineEditing(_ annotation: CanvasAnnotation) -> Bool {
-        annotation.id == selectedAnnotationID && annotation.tool == .text
+        annotation.id == selectedAnnotationID && annotation.supportsEditableText
+    }
+
+    private func isInlineOnlyAnnotationEditing(_ annotation: CanvasAnnotation) -> Bool {
+        isInlineEditing(annotation) && annotation.tool == .text
     }
 
     @ViewBuilder
     private func inlineTextEditor(in size: CGSize) -> some View {
         if let annotation = selectedAnnotation,
-           annotation.tool == .text,
-           let point = annotation.points.first?.point(in: size) {
+           annotation.supportsEditableText,
+           let point = textPoint(for: annotation, in: size) {
             let rect = textRect(for: annotation, at: point)
 
             TextField("Label", text: Binding(
@@ -71,16 +75,18 @@ struct AnnotationCanvasView: View {
     }
 
     private func text(for annotationID: CanvasAnnotation.ID) -> String {
-        annotations.first { $0.id == annotationID }?.text ?? ""
+        annotations.first { $0.id == annotationID }?.effectiveText ?? ""
     }
 
     private func updateText(_ text: String, for annotationID: CanvasAnnotation.ID) {
         guard let index = annotations.firstIndex(where: { $0.id == annotationID }),
-              annotations[index].tool == .text else {
+              annotations[index].supportsEditableText else {
             return
         }
 
+        guard text != annotations[index].effectiveText else { return }
         annotations[index].text = text
+        annotations[index].textIsAutomatic = false
     }
 
     private func annotationGesture(in size: CGSize) -> some Gesture {
@@ -94,7 +100,7 @@ struct AnnotationCanvasView: View {
                 if let editTarget = editTarget(at: value.startLocation, in: size),
                    let annotation = annotations.first(where: { $0.id == editTarget.annotationID }) {
                     selectedAnnotationID = editTarget.annotationID
-                    focusedTextAnnotationID = annotation.tool == .text ? annotation.id : nil
+                    focusedTextAnnotationID = annotation.supportsEditableText ? annotation.id : nil
                     dragSession = editTarget.handleIndex.map {
                         .handle(annotationID: editTarget.annotationID, pointIndex: $0, original: annotation)
                     } ?? .move(annotationID: editTarget.annotationID, original: annotation)
@@ -115,7 +121,7 @@ struct AnnotationCanvasView: View {
                    isDrawable(draft, in: size) {
                     annotations.append(draft)
                     selectedAnnotationID = draft.id
-                    focusedTextAnnotationID = draft.tool == .text ? draft.id : nil
+                    focusedTextAnnotationID = draft.supportsEditableText ? draft.id : nil
                 }
 
                 self.draft = nil
@@ -142,8 +148,9 @@ struct AnnotationCanvasView: View {
             draft = CanvasAnnotation(
                 tool: selectedTool,
                 points: [start],
-                text: selectedTool == .text ? "Label" : nil,
-                polygonSides: selectedTool == .polygon ? polygonCornerCount : nil
+                text: selectedTool == .text ? "Label" : selectedTool == .angle ? CanvasAnnotation.lineAngleText(from: value.startLocation, to: value.location) : nil,
+                polygonSides: selectedTool == .polygon ? polygonCornerCount : nil,
+                textIsAutomatic: selectedTool == .angle ? true : nil
             )
         }
 
@@ -162,6 +169,11 @@ struct AnnotationCanvasView: View {
             )
         case .text, .crosshair:
             activeDraft.points = [current]
+        case .angle:
+            activeDraft.points = [start, current]
+            if activeDraft.usesAutomaticText {
+                activeDraft.text = CanvasAnnotation.lineAngleText(from: value.startLocation, to: value.location)
+            }
         default:
             activeDraft.points = [start, current]
         }
@@ -234,6 +246,9 @@ struct AnnotationCanvasView: View {
 
         var edited = annotation
         edited.points[pointIndex] = AnnotationPoint(location.clamped(to: size), in: size)
+        if edited.tool == .angle, edited.usesAutomaticText {
+            edited.text = angleText(for: edited, in: size)
+        }
         return edited
     }
 
@@ -268,8 +283,14 @@ struct AnnotationCanvasView: View {
         switch annotation.tool {
         case .line, .arrow, .ruler, .scaleBar:
             return distanceToPolyline(location, points: points, closed: false) <= threshold
-        case .angle, .freehand:
+        case .freehand:
             return distanceToPolyline(location, points: points, closed: false) <= threshold
+        case .angle:
+            let lineHit = distanceToPolyline(location, points: points, closed: false) <= threshold
+            if let labelPoint = textPoint(for: annotation, in: size) {
+                return lineHit || textRect(for: annotation, at: labelPoint).insetBy(dx: -threshold, dy: -threshold).contains(location)
+            }
+            return lineHit
         case .polygon:
             return contains(location, inPolygon: points) || distanceToPolyline(location, points: points, closed: true) <= threshold
         case .rectangle:
@@ -385,8 +406,14 @@ struct AnnotationCanvasView: View {
             drawEllipse(points, context: &context, color: color, stroke: stroke)
         case .angle:
             drawPolyline(points, context: &context, color: color, stroke: stroke)
-            if points.count >= 2 {
-                context.draw(Text("angle").font(.caption).foregroundStyle(color), at: points.last!)
+            if !isInlineEditing(annotation),
+               let point = textPoint(for: annotation, in: size) {
+                context.draw(
+                    Text(annotation.effectiveText)
+                        .font(.system(size: CGFloat(annotation.effectiveTextFontSize), weight: .semibold))
+                        .foregroundStyle(annotation.effectiveTextColor.canvasColor),
+                    at: point
+                )
             }
         case .polygon:
             drawPolygon(points, context: &context, color: color, stroke: stroke)
@@ -572,10 +599,30 @@ struct AnnotationCanvasView: View {
 
     private func textRect(for annotation: CanvasAnnotation, at point: CGPoint) -> CGRect {
         let fontSize = CGFloat(annotation.effectiveTextFontSize)
-        let text = annotation.text?.isEmpty == false ? annotation.text ?? "" : "Label"
+        let text = annotation.effectiveText
         let width = max(72, CGFloat(text.count) * fontSize * 0.62 + 28)
         let height = max(28, fontSize * 1.6)
         return CGRect(x: point.x - width / 2, y: point.y - height / 2, width: width, height: height)
+    }
+
+    private func textPoint(for annotation: CanvasAnnotation, in size: CGSize) -> CGPoint? {
+        switch annotation.tool {
+        case .angle:
+            return annotation.points.last?.point(in: size)
+        case .text:
+            return annotation.points.first?.point(in: size)
+        default:
+            return nil
+        }
+    }
+
+    private func angleText(for annotation: CanvasAnnotation, in size: CGSize) -> String {
+        guard let start = annotation.points.first?.point(in: size),
+              let end = annotation.points.last?.point(in: size) else {
+            return "0°"
+        }
+
+        return CanvasAnnotation.lineAngleText(from: start, to: end)
     }
 
     private static func regularPolygonPoints(

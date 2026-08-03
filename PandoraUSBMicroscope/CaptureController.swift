@@ -57,12 +57,12 @@ final class CaptureController: NSObject, ObservableObject {
         selectedAnnotation?.tool == .polygon
     }
 
-    var selectedAnnotationIsText: Bool {
-        selectedAnnotation?.tool == .text
+    var selectedAnnotationHasEditableText: Bool {
+        selectedAnnotation?.supportsEditableText == true
     }
 
     var selectedAnnotationText: String {
-        selectedAnnotation?.text ?? ""
+        selectedAnnotation?.effectiveText ?? ""
     }
 
     var selectedAnnotationTextFontSize: Double {
@@ -383,17 +383,19 @@ final class CaptureController: NSObject, ObservableObject {
     func setSelectedAnnotationText(_ text: String) {
         guard let selectedAnnotationID,
               let index = annotations.firstIndex(where: { $0.id == selectedAnnotationID }),
-              annotations[index].tool == .text else {
+              annotations[index].supportsEditableText else {
             return
         }
 
+        guard text != annotations[index].effectiveText else { return }
         annotations[index].text = text
+        annotations[index].textIsAutomatic = false
     }
 
     func setSelectedAnnotationTextFontSize(_ size: Double) {
         guard let selectedAnnotationID,
               let index = annotations.firstIndex(where: { $0.id == selectedAnnotationID }),
-              annotations[index].tool == .text else {
+              annotations[index].supportsEditableText else {
             return
         }
 
@@ -403,7 +405,7 @@ final class CaptureController: NSObject, ObservableObject {
     func setSelectedAnnotationTextColor(_ color: AnnotationColor) {
         guard let selectedAnnotationID,
               let index = annotations.firstIndex(where: { $0.id == selectedAnnotationID }),
-              annotations[index].tool == .text else {
+              annotations[index].supportsEditableText else {
             return
         }
 
@@ -1223,20 +1225,25 @@ final class CaptureController: NSObject, ObservableObject {
         case .angle:
             drawPolyline(points, context: context, color: color, lineWidth: lineWidth)
             if let last = points.last {
-                drawText("angle", at: last, context: context, color: color, fontSize: textSize)
+                drawText(
+                    annotation.effectiveText,
+                    at: last,
+                    context: context,
+                    color: annotation.effectiveTextColor.outputColor,
+                    fontSize: outputTextSize(for: annotation, baseTextSize: textSize)
+                )
             }
         case .polygon:
             drawPolygon(points, context: context, color: color, lineWidth: lineWidth)
         case .freehand:
             drawPolyline(points, context: context, color: color, lineWidth: lineWidth)
         case .text:
-            let annotationTextSize = textSize * CGFloat(annotation.effectiveTextFontSize / CanvasAnnotation.defaultTextFontSize)
             drawText(
-                annotation.text ?? "Label",
+                annotation.effectiveText,
                 at: points[0],
                 context: context,
                 color: annotation.effectiveTextColor.outputColor,
-                fontSize: annotationTextSize
+                fontSize: outputTextSize(for: annotation, baseTextSize: textSize)
             )
         case .scaleBar:
             drawLine(points, context: context, color: color, lineWidth: lineWidth, measurement: false, textSize: textSize)
@@ -1401,6 +1408,10 @@ final class CaptureController: NSObject, ObservableObject {
         context.textPosition = textPosition
         CTLineDraw(line, context)
         context.restoreGState()
+    }
+
+    private func outputTextSize(for annotation: CanvasAnnotation, baseTextSize: CGFloat) -> CGFloat {
+        baseTextSize * CGFloat(annotation.effectiveTextFontSize / annotation.defaultFontSize)
     }
 
     private func midpoint(_ points: [CGPoint]) -> CGPoint? {

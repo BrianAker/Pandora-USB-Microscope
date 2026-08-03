@@ -225,6 +225,7 @@ struct AnnotationColor: Codable, Hashable {
 
 struct CanvasAnnotation: Codable, Identifiable, Hashable {
     static let defaultTextFontSize = 18.0
+    static let defaultAngleFontSize = 13.0
 
     var id = UUID()
     var tool: AnnotationTool
@@ -233,14 +234,58 @@ struct CanvasAnnotation: Codable, Identifiable, Hashable {
     var polygonSides: Int?
     var textFontSize: Double?
     var textColor: AnnotationColor?
+    var textIsAutomatic: Bool?
     var created = Date()
 
+    var supportsEditableText: Bool {
+        tool == .text || tool == .angle
+    }
+
+    var defaultText: String {
+        switch tool {
+        case .angle:
+            return "angle"
+        case .text:
+            return "Label"
+        default:
+            return ""
+        }
+    }
+
+    var effectiveText: String {
+        guard let text, !text.isEmpty else { return defaultText }
+        return text
+    }
+
+    var usesAutomaticText: Bool {
+        textIsAutomatic ?? (tool == .angle && (text == nil || text == "angle"))
+    }
+
+    var defaultFontSize: Double {
+        tool == .angle ? Self.defaultAngleFontSize : Self.defaultTextFontSize
+    }
+
     var effectiveTextFontSize: Double {
-        textFontSize ?? Self.defaultTextFontSize
+        textFontSize ?? defaultFontSize
     }
 
     var effectiveTextColor: AnnotationColor {
         textColor ?? .yellow
+    }
+
+    static func lineAngleText(from start: CGPoint, to end: CGPoint) -> String {
+        let dx = end.x - start.x
+        let dy = end.y - start.y
+        guard dx != 0 || dy != 0 else { return "0°" }
+
+        var degrees = atan2(dy, dx) * 180 / CGFloat.pi
+        degrees = degrees.truncatingRemainder(dividingBy: 180)
+        if degrees < 0 {
+            degrees += 180
+        }
+
+        let roundedDegrees = Int(degrees.rounded())
+        return "\(roundedDegrees == 180 ? 0 : roundedDegrees)°"
     }
 }
 

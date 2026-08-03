@@ -224,7 +224,7 @@ private struct TopToolBarView: View {
                     .frame(width: 150)
             }
 
-            if controller.selectedAnnotationIsText {
+            if controller.selectedAnnotationHasEditableText {
                 ColorPicker("Text Color", selection: Binding(
                     get: { controller.selectedAnnotationTextColor.toolbarColor },
                     set: { controller.setSelectedAnnotationTextColor(AnnotationColor(toolbarColor: $0)) }

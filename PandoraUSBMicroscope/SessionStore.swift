@@ -2,10 +2,21 @@ import AppKit
 import Foundation
 
 struct SessionStore {
-    private let fileManager = FileManager.default
+    private let fileManager: FileManager
+    private let overrideSessionDirectory: URL?
     private let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "tif", "tiff"]
 
+    init(fileManager: FileManager = .default, environment: [String: String] = ProcessInfo.processInfo.environment) {
+        self.fileManager = fileManager
+        overrideSessionDirectory = Self.overrideSessionDirectory(from: environment)
+    }
+
     func currentSessionDirectory() throws -> URL {
+        if let overrideSessionDirectory {
+            try fileManager.createDirectory(at: overrideSessionDirectory, withIntermediateDirectories: true)
+            return overrideSessionDirectory
+        }
+
         guard let picturesDirectory = fileManager.urls(for: .picturesDirectory, in: .userDomainMask).first else {
             throw CocoaError(.fileNoSuchFile)
         }
@@ -21,6 +32,15 @@ struct SessionStore {
 
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
+    }
+
+    private static func overrideSessionDirectory(from environment: [String: String]) -> URL? {
+        guard let path = environment["PANDORA_SESSION_DIRECTORY"],
+              !path.isEmpty else {
+            return nil
+        }
+
+        return URL(fileURLWithPath: path, isDirectory: true)
     }
 
     func nextCaptureURL(format: SnapshotFormat) throws -> URL {

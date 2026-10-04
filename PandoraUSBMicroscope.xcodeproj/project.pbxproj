@@ -15,7 +15,18 @@
 		100000000000000000000006 /* AnnotationCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000106 /* AnnotationCanvasView.swift */; };
 		100000000000000000000007 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000107 /* MainWindowView.swift */; };
 		100000000000000000000008 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000108 /* Assets.xcassets */; };
+		100000000000000000000009 /* SnapshotCaptureUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10000000000000000000010C /* SnapshotCaptureUITests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		100000000000000000000C01 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 100000000000000000000701 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 100000000000000000000401;
+			remoteInfo = PandoraUSBMicroscope;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		100000000000000000000101 /* PandoraUSBMicroscopeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PandoraUSBMicroscopeApp.swift; sourceTree = "<group>"; };
@@ -29,10 +40,20 @@
 		100000000000000000000109 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		10000000000000000000010A /* PandoraUSBMicroscope.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PandoraUSBMicroscope.entitlements; sourceTree = "<group>"; };
 		10000000000000000000010B /* Pandora USB Microscope.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Pandora USB Microscope.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		10000000000000000000010C /* SnapshotCaptureUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotCaptureUITests.swift; sourceTree = "<group>"; };
+		10000000000000000000010D /* PandoraUSBMicroscopeUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PandoraUSBMicroscopeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		10000000000000000000010E /* PandoraUSBMicroscopeUITests.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PandoraUSBMicroscopeUITests.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		100000000000000000000201 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		100000000000000000000202 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -46,6 +67,7 @@
 			isa = PBXGroup;
 			children = (
 				100000000000000000000302 /* PandoraUSBMicroscope */,
+				100000000000000000000304 /* PandoraUSBMicroscopeUITests */,
 				100000000000000000000303 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -71,8 +93,18 @@
 			isa = PBXGroup;
 			children = (
 				10000000000000000000010B /* Pandora USB Microscope.app */,
+				10000000000000000000010D /* PandoraUSBMicroscopeUITests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		100000000000000000000304 /* PandoraUSBMicroscopeUITests */ = {
+			isa = PBXGroup;
+			children = (
+				10000000000000000000010C /* SnapshotCaptureUITests.swift */,
+				10000000000000000000010E /* PandoraUSBMicroscopeUITests.entitlements */,
+			);
+			path = PandoraUSBMicroscopeUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -95,6 +127,24 @@
 			productReference = 10000000000000000000010B /* Pandora USB Microscope.app */;
 			productType = "com.apple.product-type.application";
 		};
+		100000000000000000000402 /* PandoraUSBMicroscopeUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 100000000000000000000802 /* Build configuration list for PBXNativeTarget "PandoraUSBMicroscopeUITests" */;
+			buildPhases = (
+				100000000000000000000502 /* Sources */,
+				100000000000000000000202 /* Frameworks */,
+				100000000000000000000602 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				100000000000000000000D01 /* PBXTargetDependency */,
+			);
+			name = PandoraUSBMicroscopeUITests;
+			productName = PandoraUSBMicroscopeUITests;
+			productReference = 10000000000000000000010D /* PandoraUSBMicroscopeUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -107,6 +157,10 @@
 				TargetAttributes = {
 					100000000000000000000401 = {
 						CreatedOnToolsVersion = 26.6;
+					};
+					100000000000000000000402 = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = 100000000000000000000401;
 					};
 				};
 			};
@@ -124,6 +178,7 @@
 			projectRoot = "";
 			targets = (
 				100000000000000000000401 /* PandoraUSBMicroscope */,
+				100000000000000000000402 /* PandoraUSBMicroscopeUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -134,6 +189,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				100000000000000000000008 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		100000000000000000000602 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -154,7 +216,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		100000000000000000000502 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				100000000000000000000009 /* SnapshotCaptureUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		100000000000000000000D01 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 100000000000000000000401 /* PandoraUSBMicroscope */;
+			targetProxy = 100000000000000000000C01 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		100000000000000000000A01 /* Debug */ = {
@@ -335,6 +413,56 @@
 			};
 			name = Release;
 		};
+		100000000000000000000B03 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				CODE_SIGN_ENTITLEMENTS = PandoraUSBMicroscopeUITests/PandoraUSBMicroscopeUITests.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Pandora USB Microscope UI Tests";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.brianaker.PandoraUSBMicroscopeUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = PandoraUSBMicroscope;
+			};
+			name = Debug;
+		};
+		100000000000000000000B04 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				CODE_SIGN_ENTITLEMENTS = PandoraUSBMicroscopeUITests/PandoraUSBMicroscopeUITests.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Pandora USB Microscope UI Tests";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.brianaker.PandoraUSBMicroscopeUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_VERSION = 5.0;
+				TEST_TARGET_NAME = PandoraUSBMicroscope;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -343,6 +471,15 @@
 			buildConfigurations = (
 				100000000000000000000B01 /* Debug */,
 				100000000000000000000B02 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		100000000000000000000802 /* Build configuration list for PBXNativeTarget "PandoraUSBMicroscopeUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				100000000000000000000B03 /* Debug */,
+				100000000000000000000B04 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

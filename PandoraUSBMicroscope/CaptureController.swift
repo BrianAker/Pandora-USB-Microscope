@@ -78,8 +78,11 @@ final class CaptureController: NSObject, ObservableObject {
     private let videoDataOutput = AVCaptureVideoDataOutput()
     private let audioDataOutput = AVCaptureAudioDataOutput()
     private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
-    private let sessionStore = SessionStore()
+    private let sessionStore: SessionStore
     private let defaults = UserDefaults.standard
+#if DEBUG
+    private let usesSnapshotTestMode: Bool
+#endif
     private let pixelBufferLock = NSLock()
     private let renderStateLock = NSLock()
     private let previewFrameInterval: TimeInterval = 1.0 / 30.0
@@ -95,10 +98,26 @@ final class CaptureController: NSObject, ObservableObject {
     private var recordingTimer: Timer?
 
     override init() {
+        let processInfo = ProcessInfo.processInfo
+        sessionStore = SessionStore(environment: processInfo.environment)
+#if DEBUG
+        usesSnapshotTestMode = Self.snapshotTestModeEnabled(
+            arguments: processInfo.arguments,
+            environment: processInfo.environment
+        )
+#endif
         snapshotFormat = Self.loadSnapshotFormatPreference()
         super.init()
         captures = sessionStore.loadCurrentSessionCaptures()
         selectedCaptureID = captures.first?.id
+
+#if DEBUG
+        if usesSnapshotTestMode {
+            configureSnapshotTestMode()
+            return
+        }
+#endif
+
         configureVideoOutput()
         configureAudioOutput()
         installDeviceObservers()
@@ -115,6 +134,99 @@ final class CaptureController: NSObject, ObservableObject {
 
         return format
     }
+
+#if DEBUG
+    private static func snapshotTestModeEnabled(arguments: [String], environment: [String: String]) -> Bool {
+        arguments.contains("--pandora-ui-test-snapshot") || environment["PANDORA_UI_TEST_SNAPSHOT_MODE"] == "1"
+    }
+
+    private func configureSnapshotTestMode() {
+        let deviceID = "pandora-ui-test-camera"
+        let formatID = "\(deviceID)-640x480"
+        let testDevice = CameraDevice(
+            id: deviceID,
+            name: "Snapshot Test Camera",
+            uniqueID: deviceID,
+            modelID: "PandoraUITestCamera",
+            manufacturer: "Pandora",
+            deviceType: "Test Video",
+            isConnected: true
+        )
+        let testFormat = CameraFormat(
+            id: formatID,
+            deviceID: deviceID,
+            formatIndex: 0,
+            width: 640,
+            height: 480,
+            minFrameRate: 30,
+            maxFrameRate: 30
+        )
+
+        devices = [testDevice]
+        formats = [testFormat]
+        selectedDeviceID = deviceID
+        selectedFormatID = formatID
+        authorizationStatus = .authorized
+        isRunning = true
+        statusMessage = "Previewing Snapshot Test Camera."
+
+        guard let pixelBuffer = Self.makeSnapshotTestPixelBuffer(width: 640, height: 480) else {
+            statusMessage = "Could not create snapshot test frame."
+            isRunning = false
+            return
+        }
+
+        pixelBufferLock.lock()
+        latestPixelBuffer = pixelBuffer
+        pixelBufferLock.unlock()
+        previewImage = makePreviewImage(from: pixelBuffer, adjustments: adjustments)
+    }
+
+    private static func makeSnapshotTestPixelBuffer(width: Int, height: Int) -> CVPixelBuffer? {
+        let attributes: [String: Any] = [
+            kCVPixelBufferCGImageCompatibilityKey as String: true,
+            kCVPixelBufferCGBitmapContextCompatibilityKey as String: true
+        ]
+        var pixelBuffer: CVPixelBuffer?
+        let status = CVPixelBufferCreate(
+            kCFAllocatorDefault,
+            width,
+            height,
+            kCVPixelFormatType_32BGRA,
+            attributes as CFDictionary,
+            &pixelBuffer
+        )
+        guard status == kCVReturnSuccess,
+              let pixelBuffer else {
+            return nil
+        }
+
+        CVPixelBufferLockBaseAddress(pixelBuffer, [])
+        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, []) }
+
+        guard let baseAddress = CVPixelBufferGetBaseAddress(pixelBuffer) else {
+            return nil
+        }
+
+        let bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer)
+        let pixels = baseAddress.assumingMemoryBound(to: UInt8.self)
+        let safeWidth = max(width - 1, 1)
+        let safeHeight = max(height - 1, 1)
+
+        for y in 0..<height {
+            let row = pixels.advanced(by: y * bytesPerRow)
+            for x in 0..<width {
+                let offset = x * 4
+                row[offset] = UInt8((x * 255) / safeWidth)
+                row[offset + 1] = UInt8((y * 255) / safeHeight)
+                row[offset + 2] = 210
+                row[offset + 3] = 255
+            }
+        }
+
+        return pixelBuffer
+    }
+#endif
 
     deinit {
         NotificationCenter.default.removeObserver(self)
